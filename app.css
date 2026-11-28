@@ -438,10 +438,10 @@ body{background:radial-gradient(120% 60% at 50% -10%,rgba(110,50,190,.28),transp
 .hero::after{height:45%;background:linear-gradient(transparent,#0B0A0E)}
 .hero::before{left:auto;right:12px;top:auto;bottom:10px;opacity:.6}
 body[data-tab="historial"] .pagehead,body[data-tab="numeros"] .pagehead,body[data-tab="panel"] .pagehead{margin:0 -16px;padding:calc(18px + env(safe-area-inset-top,0px)) 18px 16px;min-height:150px;align-items:flex-end;
-  background:linear-gradient(180deg,rgba(11,10,14,0) 30%,#0B0A0E 100%),linear-gradient(90deg,rgba(11,10,14,.15),rgba(11,10,14,.7)),var(--ph) center/cover no-repeat}
-body[data-tab="historial"] .pagehead,body[data-tab="panel"] .pagehead{--ph:url(img/v2/ph_historial.jpg)}
-body[data-tab="numeros"] .pagehead{--ph:url(img/v2/ph_numeros.jpg)}
-body[data-tab="historial"][data-hf="postuma"] .pagehead{--ph:url(img/v2/ph_postumas.jpg)}   /* 28-nov: Historial › Póstumas */
+  background:linear-gradient(180deg,rgba(11,10,14,0) 35%,#0B0A0E 100%),linear-gradient(90deg,rgba(11,10,14,.25),rgba(11,10,14,.05) 45%,rgba(11,10,14,.35)),var(--ph) center/cover no-repeat}   /* 28-nov: imágenes de lado a lado */
+body[data-tab="historial"] .pagehead,body[data-tab="panel"] .pagehead{--ph:url(img/v2/ph_historial2.jpg)}
+body[data-tab="numeros"] .pagehead{--ph:url(img/v2/ph_numeros2.jpg)}
+body[data-tab="historial"][data-hf="postuma"] .pagehead{--ph:url(img/v2/ph_postumas2.jpg)}   /* 28-nov: Historial › Póstumas */
 .pagehead h2{font-family:var(--f-mark);font-weight:400;text-transform:none;letter-spacing:.01em;font-size:44px;text-shadow:0 0 18px rgba(155,92,255,.55),0 2px 4px #000}
 .pagehead .k{color:#CBB6F5}
 .hello{font-family:var(--f-mark);font-weight:400;text-transform:none;letter-spacing:.01em;font-size:34px;text-shadow:0 0 16px rgba(155,92,255,.5)}
