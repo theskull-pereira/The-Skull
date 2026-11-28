@@ -369,14 +369,15 @@
   /** 21-nov (Carlos): parches de chaleco metalero para los títulos y las categorías de Números. */
   var PARCHES = { 'el que llega cuando ya se fueron todos': 'tardios', 'el apagaluces': 'apagaluces', 'la tortuga': 'tortuga', 'el oraculo': 'oraculo', 'ojo de ganador': 'oraculo',
     'el lobo solitario': 'lobo', 'lobo solitario': 'lobo', 'el fiel': 'fiel', 'participacion': 'fiel', 'el profeta': 'profeta', 'el que une': 'une',
-    'el arqueologo': 'arqueologo', 'el moderno': 'moderno', 'el explorador': 'explorador', 'el vidente': 'vidente' };
+    'el arqueologo': 'arqueologo', 'el moderno': 'moderno', 'el explorador': 'explorador', 'el vidente': 'vidente',
+    'racha': 'racha', 'almas gemelas': 'almas', 'polos opuestos': 'opuestos' };   // 28-nov (Carlos): Racha y Afinidad también con parche
   function parche(titulo, cls) {
     var k = String(titulo || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(), f = PARCHES[k];
     return f ? '<img class="parche ' + (cls || '') + '" src="img/parches/parche_' + f + '.webp" alt="" loading="lazy">' : '';
   }
   /** 22-nov (Carlos): «El chaleco» de cada uno en Yo: el parche de su título, el de «El Vidente» y uno por cada
    *  categoría de Números en la que está entre los 3 primeros. */
-  var PARCHES_RANK = [['rankings', 'participacion', 'fiel', 'Participación'], ['rankings', 'ojo', 'oraculo', 'Ojo de ganador'], ['rankings', 'lobo', 'lobo', 'Lobo solitario'],
+  var PARCHES_RANK = [['rankings', 'participacion', 'fiel', 'Participación'], ['rankings', 'ojo', 'oraculo', 'Ojo de ganador'], ['rankings', 'lobo', 'lobo', 'Lobo solitario'], ['rankings', 'racha', 'racha', 'Racha'],
     ['rankings', 'tardios', 'tardios', 'El que llega tarde'], ['rankings', 'apaga', 'apagaluces', 'El apagaluces'], ['rankings', 'tortuga', 'tortuga', 'La tortuga'],
     ['proponentes', 'profeta', 'profeta', 'El profeta'], ['proponentes', 'une', 'une', 'El que une'], ['proponentes', 'explorador', 'explorador', 'El explorador'],
     ['proponentes', 'arqueologo', 'arqueologo', 'El arqueólogo'], ['proponentes', 'moderno', 'moderno', 'El moderno']];
@@ -589,7 +590,10 @@
     var arr = conteo(r), totalVotos = (r.lista || []).filter(function (x) { return x.estado === 'voto'; }).length;
     if (abierta || r.estado === 'whatsapp') {
       var lim = (r.estado === 'whatsapp' ? (r.votaEnApp ? 'Se vota en el chat y aquí' : 'Se está votando en WhatsApp') : '');
-      h += '<div class="status"><span class="muted">' + esc(lim) + '</span><span class="num" style="color:var(--bone)">' + totalVotos + ' de ' + (r.lista || []).length + '</span></div>';
+      // 28-nov: con «Votos a la vista: No», los miembros no reciben la lista: la cuenta sale de la tarjeta de Inicio (antes decía «0 de 0»)
+      var tarj = (r.lista || []).length ? null : ((S && S.abiertas) || []).filter(function (x) { return x.id === r.id; })[0];
+      var cuenta = (r.lista || []).length ? totalVotos + ' de ' + r.lista.length : (tarj && tarj.total ? tarj.votaron + ' de ' + tarj.total + ' votaron' : '');
+      h += '<div class="status"><span class="muted">' + esc(lim) + '</span><span class="num" style="color:var(--bone)">' + cuenta + '</span></div>';
     }
     if (extra) h += extra;
 
@@ -1213,7 +1217,7 @@
       }).join('')) : '';
       h += ranking('Almas gemelas', 'Las parejas que más veces votaron la misma canción. Cada persona sale una sola vez', s.almas, function (x) { return pct(x.pct); });
       h += ranking('Polos opuestos', 'Las parejas que menos veces votaron la misma canción. Cada persona sale una sola vez', s.opuestos, function (x) { return pct(x.pct); });
-      if (porPersona) h += '<div class="rank"><div class="rk-h"><b>El alma gemela y el opuesto de cada uno</b><span class="muted">Con quién coincide más y con quién menos cada miembro</span></div>' + porPersona + '</div>';
+      if (porPersona) h += '<div class="rank"><div class="rk-h rk-2p">' + parche('Polos opuestos', 'rk-p') + parche('Almas gemelas', 'rk-p rk-p2') + '<b>El alma gemela y el opuesto de cada uno</b><span class="muted">Con quién coincide más y con quién menos cada miembro</span></div>' + porPersona + '</div>';
       h += '<span class="k sec-t grp">Los que proponen</span>';
       h += ranking('El profeta', 'En sus propias propuestas, qué porcentaje de las veces ganó la canción que él mismo votó', pr.profeta, function (x) { return pct(x.profeta); }, null, ptd.profeta);
       h += ranking('El que une', 'Qué tan de acuerdo estuvo el grupo con sus álbumes: Más alto = los votos se juntaron en una sola canción', pr.une, function (x) { return pct(x.une); }, null, ptd.une);
