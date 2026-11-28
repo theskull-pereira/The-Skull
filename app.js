@@ -1631,17 +1631,25 @@
   function panelMiembros(box) {
     api('api_miembros').then(function (ms) {
       var act = ms.filter(function (m) { return m.activo === 'SI'; }), ex = ms.filter(function (m) { return m.activo !== 'SI'; });
+      // 28-nov (lanzamiento): el enlace va directo al chat de esa persona (o de su contacto), y «Copiar» por si WhatsApp no abre
+      var porNom = {}; ms.forEach(function (x) { porNom[String(x.nombre).toLowerCase()] = x; });
+      var waA = function (m) {
+        var dest = m.sin_whatsapp === 'SI' && m.contacto ? porNom[String(m.contacto).toLowerCase()] || m : m;
+        var num = String(dest.whatsapp || '').replace(/\D/g, '');
+        return 'https://wa.me/' + num + '?text=' + encodeURIComponent(m.mensaje || '');
+      };
       var fila = function (m) {
         var tags = [m.rol === 'admin' ? 'admin' : m.rol === 'tecnico' ? 'admin técnico' : '', m.tipo === 'libre' ? 'libre' : '', m.en_pausa === 'SI' ? 'en pausa' : '', m.sin_whatsapp === 'SI' ? 'sin WhatsApp · enlace a ' + m.contacto : '', m.en_rotacion !== 'SI' && m.activo === 'SI' && m.tipo !== 'libre' ? 'fuera de la rotación' : ''].filter(String).map(cap1);
         return '<div class="mrow"><div><b>' + esc(m.nombre) + '</b>' + (m.cumple_dia ? ' <span class="muted" style="font-size:12.5px">🎂 ' + esc(m.cumple_dia) + '/' + esc(m.cumple_mes) + '</span>' : '') +
           (tags.length ? '<div class="muted" style="font-size:12px">' + esc(tags.join(' · ')) + '</div>' : '') + '</div><div class="dos">' +
-          (m.activo === 'SI' ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + waLink(m.mensaje) + '">Enviar su enlace</a><button class="btn ghost" data-m="' + esc(m.nombre) + '">Editar</button>'
+          (m.activo === 'SI' ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + waA(m) + '">Enviar su enlace</a><button class="btn ghost" data-cp="' + esc(m.nombre) + '">Copiar</button><button class="btn ghost" data-m="' + esc(m.nombre) + '">Editar</button>'
             : '<button class="btn ghost" data-m="' + esc(m.nombre) + '">Editar</button>') + '</div></div>';
       };
-      box.innerHTML = pc('Miembros del grupo', '«Enviar su enlace» abre WhatsApp con su enlace personal (el de Pablo va a Elkin). «Editar» cambia sus datos, su pausa o le da un enlace nuevo.', '<div class="list">' + act.map(fila).join('') + '</div>') +
+      box.innerHTML = pc('Miembros del grupo', '«Enviar su enlace» abre el chat de WhatsApp de esa persona con su enlace (el de Pablo va a Elkin). «Copiar» copia el mensaje, por si WhatsApp no abre. «Editar» cambia sus datos, su pausa o le da un enlace nuevo.', '<div class="list">' + act.map(fila).join('') + '</div>') +
         (ex.length ? '<details class="pc mini"><summary><h3>Ya no están en el grupo · ' + ex.length + '</h3></summary><div class="list">' + ex.map(fila).join('') + '</div></details>' : '') +
         pc('Añadir un miembro', 'Se le crea su enlace personal para que entre a la app.', '<div class="acts"><button class="btn" id="madd">Añadir un miembro</button></div>');
       box.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { editarMiembro(ms.filter(function (m) { return m.nombre === b.getAttribute('data-m'); })[0], box); }; });
+      box.querySelectorAll('[data-cp]').forEach(function (b) { b.onclick = function () { var m = ms.filter(function (x) { return x.nombre === b.getAttribute('data-cp'); })[0]; if (m) copiar(m.mensaje); }; });
       $('madd').onclick = function () { editarMiembro(null, box); };
     }).catch(function (e) { box.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
   }

@@ -563,3 +563,4 @@ nav.tabs{-webkit-transform:translateZ(0);transform:translateZ(0);-webkit-backfac
 /* 28-nov: dos parches en «El alma gemela y el opuesto de cada uno» */
 .rk-p.rk-p2{right:44px;transform:rotate(-8deg)}
 .rk-h.rk-2p:has(.rk-p){padding-right:118px}
+.mrow > .dos{grid-template-columns:1.5fr 1fr 1fr}   /* 28-nov: Enviar · Copiar · Editar */
