@@ -564,3 +564,15 @@ nav.tabs{-webkit-transform:translateZ(0);transform:translateZ(0);-webkit-backfac
 .rk-p.rk-p2{right:44px;transform:rotate(-8deg)}
 .rk-h.rk-2p:has(.rk-p){padding-right:118px}
 .mrow > .dos{grid-template-columns:1.5fr 1fr 1fr}   /* 28-nov: Enviar · Copiar · Editar */
+
+/* 2-dic (Carlos): «Las Calaveras» */
+.skcal .sk-h{display:flex;align-items:center;gap:8px}
+.skcal-p{width:30px;height:30px}
+.skcal-b{display:block;width:100%;aspect-ratio:1100/384;object-fit:cover;border-radius:10px;margin:6px 0 8px}
+.calb{position:relative;margin:4px 0 12px;border-radius:12px;overflow:hidden}
+.calb img{display:block;width:100%;aspect-ratio:1100/384;object-fit:cover}
+.calb span{position:absolute;left:14px;bottom:8px;font-family:var(--f-mark);font-size:34px;color:#F3E9FF;text-shadow:0 0 14px rgba(200,40,80,.6),0 2px 4px #000}
+.calcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.calcard{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:12px 8px;border:1px solid var(--glow-line);border-radius:12px;background:rgba(120,20,60,.10)}
+.calcard .calp{width:64px;height:64px}
+.calcard small{font-size:12px;line-height:1.3}

@@ -370,7 +370,8 @@
   var PARCHES = { 'el que llega cuando ya se fueron todos': 'tardios', 'el apagaluces': 'apagaluces', 'la tortuga': 'tortuga', 'el oraculo': 'oraculo', 'ojo de ganador': 'oraculo',
     'el lobo solitario': 'lobo', 'lobo solitario': 'lobo', 'el fiel': 'fiel', 'participacion': 'fiel', 'el profeta': 'profeta', 'el que une': 'une',
     'el arqueologo': 'arqueologo', 'el moderno': 'moderno', 'el explorador': 'explorador', 'el vidente': 'vidente',
-    'racha': 'racha', 'almas gemelas': 'almas', 'polos opuestos': 'opuestos' };   // 28-nov (Carlos): Racha y Afinidad también con parche
+    'racha': 'racha', 'almas gemelas': 'almas', 'polos opuestos': 'opuestos',
+    'las calaveras': 'calavera', 'la reina del ruido': 'reina', 'la bruja': 'bruja', 'la rebelde': 'rebelde', 'la madrugadora': 'madrugadora' };   // 2-dic (Carlos): «Las Calaveras»   // 28-nov (Carlos): Racha y Afinidad también con parche
   function parche(titulo, cls) {
     var k = String(titulo || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(), f = PARCHES[k];
     return f ? '<img class="parche ' + (cls || '') + '" src="img/parches/parche_' + f + '.webp" alt="" loading="lazy">' : '';
@@ -386,6 +387,8 @@
     var pon = function (f, et) { if (f && !ya[f]) { ya[f] = 1; out.push({ f: f, t: et }); } };
     if (p && p.especial) pon(PARCHES[k(p.especial.titulo)], p.especial.titulo);
     if (p && p.titulo) pon(PARCHES[k(p.titulo.titulo)], p.titulo.titulo);
+    var calv = st && st.calaveras ? (st.calaveras.miembros || []).filter(function (x) { return k(x.nombre) === k(nombre); })[0] : null;   // 2-dic: «Las Calaveras»
+    if (calv) { pon('calavera', 'Las Calaveras'); if (calv.titulo) pon(PARCHES[k(calv.titulo.titulo)], calv.titulo.titulo); }
     if (st) PARCHES_RANK.forEach(function (x) {
       var l = ((st[x[0]] || {})[x[1]] || []).slice(0, 3);
       l.forEach(function (y, i) { if (k(y.nombre) === k(nombre)) pon(x[2], x[3] + ' · ' + (i + 1) + 'º'); });
@@ -596,6 +599,8 @@
       h += '<div class="status"><span class="muted">' + esc(lim) + '</span><span class="num" style="color:var(--bone)">' + cuenta + '</span></div>';
     }
     if (extra) h += extra;
+    // 2-dic (backlog 72, Chiquito 40: a): «Compartir mi voto» siempre a mano mientras la votación esté abierta
+    else if (r.compartir && !EDIT && !(S && S.me && S.me.sinWhatsapp)) h += '<button type="button" class="btn ghost" id="cmpv">📲 Compartir mi voto en el grupo</button><div id="cmpvb"></div>';
 
     var puede = r.puedoVotar && (abierta ? (!r.miVoto || r.cambiarVoto) : !r.miVoto);
     var tieneLista = r.canciones && r.canciones.length;
@@ -653,6 +658,7 @@
     galWire();
     var ab = $('ab'); if (ab) ab.onclick = function () { votar(ABST, ab); };
     var cv = $('cv'); if (cv) cv.onclick = function () { EDIT = true; dibujarRonda(); };
+    var cmpv = $('cmpv'); if (cmpv) cmpv.onclick = function () { cmpv.hidden = true; $('cmpvb').innerHTML = cajaMensaje(r.compartir, 'Comparte tu voto en el grupo'); };
     $('sheetIn').querySelectorAll('[data-emp]').forEach(function (b) {
       b.onclick = function () {
         var t = b.getAttribute('data-emp');
@@ -935,6 +941,8 @@
       '<label class="f">Banda<input type="text" id="mb" value="' + esc(pre.banda || '') + '"></label>' +
       '<label class="f">Álbum<input type="text" id="md" value="' + esc(pre.disco || '') + '"></label>' +
       '<div class="row"><label class="f" style="flex:1">Año<input type="text" id="ma" inputmode="numeric" value="' + esc(pre.anio || '') + '"></label><label class="f" style="flex:2">País de la banda<input type="text" id="mp" value="' + esc((P.artista && P.artista.pais) || '') + '"></label></div>' +
+      '<button type="button" class="btn ghost" id="mbus">🔎 Buscar las canciones</button><div id="mbusr" class="list"></div>' +   // 2-dic (backlog 70)
+      '<span class="muted" style="font-size:12.5px">Escribe arriba la banda y el álbum y toca «Buscar las canciones»: si el álbum está, la app pone las canciones sola.</span>' +
       '<label class="f">Canciones (una por línea, en orden)<textarea id="mc" style="min-height:180px"></textarea></label>' +
       '<label class="f">Presentación (opcional)<textarea id="pres">' + esc(P.pres || '') + '</textarea></label>' +
       '<label class="f">Enlace del álbum en Spotify (opcional)<input type="text" id="lnkS" placeholder="Pega aquí el enlace de Spotify" value="' + esc(P.lnkS || '') + '" autocapitalize="off" autocomplete="off"></label>' +
@@ -943,9 +951,27 @@
       quePasa() + '<button class="btn" id="go">Proponer</button>';
     abrirHoja(h);
     $('back').onclick = function () { P.disco ? pasoDiscos() : pasoBuscar(P.res); };
+    $('mbus').onclick = function () {   // 2-dic (backlog 70): busca banda + álbum y, si está, sigue por el camino normal (con canciones)
+      var b = $('mbus'), q = ($('mb').value.trim() + ' ' + $('md').value.trim()).trim();
+      if (q.length < 3) { toast('Escribe primero la banda y el álbum'); return; }
+      b.disabled = true; b.textContent = 'Buscando…';
+      api('api_buscarDisco', q).then(function (r) {
+        b.disabled = false; b.textContent = '🔎 Buscar las canciones';
+        var ds = (r && r.discos || []).slice(0, 5);
+        if (!ds.length) { $('mbusr').innerHTML = '<div class="note">No lo encontré: Escribe las canciones a mano, una por línea.</div>'; return; }
+        $('mbusr').innerHTML = '<span class="k">¿Es uno de estos? Tócalo</span>' + ds.map(function (x, i) {
+          return '<button type="button" class="pick" data-i="' + i + '">' + (x.imagen ? '<img class="th" alt="" loading="lazy" src="' + esc(x.imagen) + '">' : '<span class="th"></span>') +
+            '<span class="a"><b>' + esc(x.titulo) + '</b><span>' + esc([x.banda, x.anio].filter(Boolean).join(' · ')) + '</span></span></button>';
+        }).join('');
+        $('mbusr').querySelectorAll('.pick').forEach(function (p) {
+          p.onclick = function () { guardarTextos(); var x = ds[Number(p.getAttribute('data-i'))]; P.artista = { nombre: x.banda, codigo: '' }; cargarEdicion(x); };
+        });
+      }).catch(function (e) { b.disabled = false; b.textContent = '🔎 Buscar las canciones'; toast(errMsg(e)); });
+    };
     $('go').onclick = function () {
       guardarTextos();
       var le = leerEnlaces(); if (!le) return;
+      if ($('mc').value.split('\n').filter(function (t) { return t.trim(); }).length < 2) { toast('Faltan las canciones: Escríbelas en el cuadro «Canciones», una por línea'); $('mc').focus(); return; }
       enviar({ manual: true, spotify: le.spotify, youtube: le.youtube, banda: $('mb').value.trim(), disco: $('md').value.trim(), anio: $('ma').value.trim(), pais: $('mp').value.trim(),
         canciones: $('mc').value.split('\n').map(function (t) { return { titulo: t.trim() }; }).filter(function (c) { return c.titulo; }) }, $('go'));
     };
@@ -1234,6 +1260,17 @@
       h += '<div class="rank"><div class="rk-h"><b>Por década</b><span class="muted">Toca una década para ver sus álbumes. Cuántos álbumes propuestos salieron en cada década</span></div>' + barrasSimple(s.decadas.map(function (d) { return [d[0].replace(/^19|^20/, "'").replace('s', 's'), d[1], String(d[0]).slice(0, 4)]; }), null, 'data-decada') + '</div>';   // 28-nov (backlog 19)
       if (s.estilos && s.estilos.length) h += barrasMas('Por estilo', 'Toca un estilo para ver sus álbumes. Según Discogs; un álbum puede tener varios estilos', s.estilos, 10, null, 'data-estilo');
       if (s.paises && s.paises.length) h += barrasMas('Por país', 'Toca un país para ver sus álbumes. País de origen de la banda de cada álbum propuesto', s.paises, 10, null, 'data-pais');   // 28-nov (backlog 19)
+      // 2-dic (Carlos): «Las Calaveras», con sus propios títulos y rankings (sus votos cuentan también arriba, con todos)
+      var CV = s.calaveras;
+      if (CV && CV.miembros && CV.miembros.length) {
+        h += '<span class="k sec-t grp">Las Calaveras</span><div class="calb"><img src="img/v2/ph_calaveras.jpg" alt=""><span>Las Calaveras</span></div>';
+        h += '<div class="calcards">' + CV.miembros.map(function (x) {
+          return '<div class="calcard">' + (x.titulo ? parche(x.titulo.titulo, 'calp') : '<img class="parche calp" src="img/parches/parche_calavera.webp" alt="">') + '<b>' + esc(x.nombre) + '</b>' +
+            (x.titulo ? '<span class="gold">' + esc(x.titulo.titulo) + '</span><small class="muted">' + esc(x.titulo.porque) + '</small>' : '<small class="muted">Su título llega con sus primeros ' + CV.minVotos + ' votos' + (x.votos ? ' (lleva ' + x.votos + ')' : '') + '</small>') + '</div>';
+        }).join('') + '</div>';
+        var vC = { votos: function (x) { return x.votos + (x.votos === 1 ? ' voto' : ' votos'); }, ojo: function (x) { return pct(x.ojo); }, solo: function (x) { return pct(x.solo); }, madruga: function (x) { return x.madruga + (x.madruga === 1 ? ' vez' : ' veces'); } };
+        (CV.titulos || []).forEach(function (T) { var l = (CV.rankings || {})[T.k] || []; if (l.length) h += ranking(T.t, T.txt.charAt(0).toUpperCase() + T.txt.slice(1) + ' (mínimo ' + CV.minVotos + ' votos)', l, vC[T.k]); });
+      }
       h += '<p class="foot">Las rondas del historial cuentan solo mientras cada uno estaba en el grupo.</p>';
       v.innerHTML = h;
     };
@@ -1270,16 +1307,19 @@
       if (plegar) return '<details class="skgrp"><summary class="sk-h">' + cab + '</summary>' + (conWa ? '<div class="sklist">' + xs.map(fila).join('') + '</div>' : '<p class="sknames">' + xs.map(function (x) { return '<button class="sknom" data-hm="' + esc(x.nombre) + '">' + esc(x.nombre) + '</button>'; }).join(', ') + '</p>') + '</details>';   // 28-nov: también sin WhatsApp (Exmiembros)
       return '<p class="sk-h">' + cab + '</p>' + (conWa ? '<div class="sklist">' + xs.map(fila).join('') + '</div>' : '<p class="sknames">' + xs.map(function (x) { return '<button class="sknom" data-hm="' + esc(x.nombre) + '">' + esc(x.nombre) + '</button>'; }).join(', ') + '</p>');
     };
-    var act = de('activo'), pau = de('pausa'), ex = de('ex'), mem = de('memoria'), hon = CFG.HONOR;
+    var cal = L.filter(function (x) { return x.calavera && (x.grupo === 'activo' || x.grupo === 'pausa'); });   // 2-dic (Carlos): «Las Calaveras», bloque propio
+    var act = de('activo').filter(function (x) { return !x.calavera; }), pau = de('pausa').filter(function (x) { return !x.calavera; }), ex = de('ex'), mem = de('memoria'), hon = CFG.HONOR;
     var honor = hon && hon.nombre ? '<div class="skhonor"><p class="sk-h">MIEMBRO DE HONOR</p><p class="skh-n"><button class="sknom" data-hq="' + esc(hon.buscar || hon.nombre) + '">' + esc(hon.nombre).replace(/[«»]/g, function (q) { return '<span class="gq">' + q + '</span>'; }) + '</button></p>' +
       '<p class="cr-f">' + esc([hon.titulo, hon.texto].filter(Boolean).join('. ')) + '</p></div>' : '';   // 25-nov (Carlos): Victor «Burbuja»
-    return '<details class="skulls"><summary class="btn ghost skbtn">💀 Los Skulls · ' + (act.length + pau.length) + '</summary><div class="note creditos skbody"><div class="cr">' + honor +   // 25-nov (Chiquito): un botón de verdad
+    return '<details class="skulls"><summary class="btn ghost skbtn">💀 Los Skulls · ' + (act.length + pau.length + cal.length) + '</summary><div class="note creditos skbody"><div class="cr">' + honor +   // 25-nov (Chiquito): un botón de verdad
       (function () {   // 26-nov (Carlos): «Desde 9 ciudades en 4 países»
         var c = {}, p = {}; act.concat(pau).forEach(function (x) { if (x.ciudad) { c[String(x.ciudad).toLowerCase() + '|' + x.pais] = 1; if (x.pais) p[x.pais] = 1; } });
         var nc = Object.keys(c).length, np = Object.keys(p).length;
         return nc ? '<p class="cr-f skdesde">🌎 Desde ' + nc + (nc === 1 ? ' ciudad' : ' ciudades') + (np > 1 ? ' en ' + np + ' países' : '') + '</p>' : '';
       })() +
-      bloque('ACTIVOS', act, true, true) + bloque('EN PAUSA', pau, true, true) + bloque('EXMIEMBROS', ex, false, true) +
+      bloque('ACTIVOS', act, true, true) +
+      (cal.length ? '<details class="skgrp skcal"><summary class="sk-h"><img class="parche skcal-p" src="img/parches/parche_calavera.webp" alt="">LAS CALAVERAS' + cnt(cal.length) + '</summary><img class="skcal-b" src="img/v2/ph_calaveras.jpg" alt="" loading="lazy"><div class="sklist">' + cal.map(fila).join('') + '</div></details>' : '') +
+      bloque('EN PAUSA', pau, true, true) + bloque('EXMIEMBROS', ex, false, true) +
       (function () {   // 28-nov (Carlos): Victor «Burbuja» también en «En memoria», junto a los exmiembros que ya no están
         var L = mem.map(function (x) { return { nombre: x.nombre, q: (/«([^»]+)»/.exec(x.nombre) || [])[1] || x.nombre.split(' ')[0] }; });
         if (hon && hon.nombre) L.push({ nombre: hon.nombre, q: hon.buscar || hon.nombre });
@@ -1663,6 +1703,7 @@
       '<div class="row"><label class="f" style="flex:1">Día del cumpleaños<input type="text" inputmode="numeric" id="me_cumple_dia" value="' + esc(m.cumple_dia) + '"></label><label class="f" style="flex:1">Mes<input type="text" inputmode="numeric" id="me_cumple_mes" value="' + esc(m.cumple_mes) + '"></label></div>' +
       (nuevo ? '' : '<label class="f">Puesto en el orden de la rotación<input type="text" inputmode="numeric" id="me_orden" value="' + esc(m.orden) + '"></label>') +
       '<div class="row">' + si('en_rotacion', 'En la rotación') + (nuevo ? '' : si('activo', 'En el grupo')) + si('sin_whatsapp', 'Sin WhatsApp') + '</div>' +
+      '<div class="row">' + si('calavera', '💀 Las Calaveras') + '</div>' +   // 2-dic (Carlos)
       '<label class="f">Si no tiene WhatsApp, a quién se le manda su enlace<input type="text" id="me_contacto" list="dlm2" value="' + esc(m.contacto) + '"></label><datalist id="dlm2">' + S.miembros.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
       '<label class="f">Notas<input type="text" id="me_notas" value="' + esc(m.notas) + '"></label>' +
       '<label class="f">WhatsApp (con el código del país, ej. +57 310 1234567)<input type="text" inputmode="tel" id="me_whatsapp" autocomplete="off" value="' + esc(m.whatsapp || '') + '"></label>' +
@@ -1679,12 +1720,13 @@
     $('mego').onclick = function () {
       var b = this; ocupado(b);
       if (nuevo) {
-        api('api_addMember', { nombre: val('nombre'), cumple_dia: val('cumple_dia'), cumple_mes: val('cumple_mes'), en_rotacion: val('en_rotacion'), sin_whatsapp: val('sin_whatsapp') === 'SI' ? 'SI' : '', contacto: val('contacto'), notas: val('notas'), whatsapp: val('whatsapp') })
+        api('api_addMember', { nombre: val('nombre'), cumple_dia: val('cumple_dia'), cumple_mes: val('cumple_mes'), en_rotacion: val('en_rotacion'), sin_whatsapp: val('sin_whatsapp') === 'SI' ? 'SI' : '', contacto: val('contacto'), notas: val('notas'), whatsapp: val('whatsapp'), calavera: val('calavera') === 'SI' ? 'SI' : '' })
           .then(function (x) { hojaMensajes('Miembro nuevo', [['Su enlace personal', x.mensaje]]); }).catch(function (e) { toast(errMsg(e)); libre(b); });
         return;
       }
       var c = {}; ['cumple_dia', 'cumple_mes', 'orden', 'en_rotacion', 'activo', 'contacto', 'notas', 'zona_horaria', 'whatsapp', 'ciudad', 'pais'].forEach(function (k) { var v = val(k); if (v !== undefined && v !== String(m[k] || '')) c[k] = v; });
       var sw = val('sin_whatsapp') === 'SI' ? 'SI' : ''; if (sw !== (m.sin_whatsapp || '')) c.sin_whatsapp = sw;
+      var cv = val('calavera') === 'SI' ? 'SI' : ''; if (cv !== (m.calavera || '')) c.calavera = cv;   // 2-dic: «Las Calaveras»
       if (val('en_memoria') !== undefined) { var em = val('en_memoria') === 'SI' ? 'SI' : ''; if (em !== (m.en_memoria || '')) c.en_memoria = em; }
       if (!Object.keys(c).length) { volver(); return; }
       api('api_memberUpdate', m.nombre, c).then(function (st) { S = st; toast('Guardado'); volver(); }).catch(function (e) { toast(errMsg(e)); libre(b); });
