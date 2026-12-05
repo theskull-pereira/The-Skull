@@ -286,8 +286,7 @@
     if (S.puedo.extra) h += '<button class="btn ghost" data-prop="extra">Pedir un turno extra</button>';
 
     var abiertas = S.abiertas.filter(function (r) { return r.estado !== 'desempate'; });
-    var falta = function (r) { return r.estado === 'abierta' && !r.miVoto ? 0 : 1; };
-    abiertas.sort(function (a, b) { return falta(a) - falta(b) || (parseInt(b.numero, 10) || 0) - (parseInt(a.numero, 10) || 0); });
+    abiertas.sort(function (a, b) { return (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0); });   // 5-dic (Chiquito): el mismo orden que el Panel, la más antigua arriba
     if (abiertas.length) {
       h += '<span class="k sec-t">' + ico('flame') + 'Votando ahora' + cnt(abiertas.length) + '</span>';
       abiertas.forEach(function (r) { h += tarjeta(r); });
