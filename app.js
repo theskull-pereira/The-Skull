@@ -279,7 +279,7 @@
       h += '<div class="turno"><span class="t1">Ahora le toca proponer a ' + esc(sig) + '</span>' +
         '<span class="t2">' + (llenas ? 'Ya hay el máximo de propuestas abiertas, así que ' + esc(sig) + ' podrá proponer cuando se cierre una.' : 'Cuando lo haga, aparecerá aquí para que votes.') + '</span>' +
         (S.me.esAdmin && S.puedo.porOtro ? (llenas ? '<span class="t2 adm">Como admin puedes proponer igual, sin esperar.</span>' : '') +
-          '<button class="btn ghost adm-b" data-elegir="1">' + ICO_ADMIN + 'Proponer como admin</button><span class="t2 mini">Turno de ' + esc(sig) + ' · cumpleaños · póstuma · Calavera o extra</span>' : '') + '</div>';   // 13-dic (backlog 81): una sola entrada para todas las propuestas del admin
+          '<button class="btn ghost adm-b" data-elegir="1">' + ICO_ADMIN + 'Proponer como admin</button><span class="t2 mini">Turno de ' + esc(sig) + ' · cumpleaños · póstuma · extra</span>' : '') + '</div>';   // 13-dic (backlog 81): una sola entrada para todas las propuestas del admin
     }
     if (S.puedo.cumple) h += '<div class="turno cumple"><span class="t1">🎂 Tienes una propuesta de cumpleaños</span><span class="t2">Va aparte del turno normal: Elige tu álbum cuando quieras.</span>' +
       '<button class="btn goldb" data-prop="cumpleaños">Hacer mi propuesta de cumpleaños</button></div>';
@@ -1059,7 +1059,7 @@
       '<div class="ci"><span class="b">' + esc(e.banda) + '</span><span class="t" style="font-family:var(--f-head);font-weight:800;font-size:28px;text-transform:uppercase;line-height:1.05">' + esc(e.disco) + '</span>' +
       '<span class="m">' + esc([d.pais, e.anio].filter(Boolean).join(' · ')) + '</span></div>' +
       (e.descripcion ? '<div class="note"><b>Edición:</b> ' + esc(e.descripcion) + '</div>' : '') +
-      (e.avisos || []).map(function (a) { return '<div class="warn"><span>' + esc(a) + '</span></div>'; }).join('') +
+      (e.avisos || []).filter(function (a) { return !(d.pais && /^No se sabe el país de la banda/.test(a)); }).map(function (a) { return '<div class="warn"><span>' + esc(a) + '</span></div>'; }).join('') +   // 13-dic: si escribió el país, ese aviso sobra
       '<span class="k sec-t">Canciones según Discogs' + cnt((e.canciones || []).length) + '</span><div class="list">' + (e.canciones || []).map(function (c, i) { return '<div class="track" style="cursor:default"><span class="n">' + esc(c.pos || i + 1) + '</span><span>' + esc(c.titulo) + '</span></div>'; }).join('') + '</div>' +
       '<div class="acts" style="margin-top:14px"><button class="btn" id="usar">Usar estos datos y proponer</button><button class="btn ghost" id="mio">No es este: Seguir con lo que escribí</button></div>';
     abrirHoja(h);
@@ -1068,7 +1068,7 @@
     $('mio').onclick = function () { enviar(d, this); };
     $('usar').onclick = function () {
       enviar({ banda: e.banda, disco: e.disco, anio: e.anio || d.anio, pais: d.pais || '', pais_banda: d.pais || '', canciones: e.canciones,   // el país es el de la banda (escrito), no el de la edición
-        discogs_master: e.discogs_master || '', discogs_release: e.discogs_release || '', edicion: e.descripcion || '', sello: e.sello || '', avisos: e.avisos || [],
+        discogs_master: e.discogs_master || '', discogs_release: e.discogs_release || '', edicion: e.descripcion || '', sello: e.sello || '', avisos: (e.avisos || []).filter(function (a) { return !(d.pais && /^No se sabe el país de la banda/.test(a)); }),
         spotify: d.spotify, youtube: d.youtube }, this);
     };
   }
