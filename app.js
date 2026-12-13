@@ -69,9 +69,9 @@
 
   /* ---------- conexión con el motor ---------- */
   var LECTURAS = ['api_state', 'api_round', 'api_historial', 'api_playlist', 'api_delCuaderno', 'api_portadas', 'api_stats11', 'api_me', 'api_buscarBanda',
-    'api_buscarDisco', 'api_discografia', 'api_edicion', 'api_miembros', 'api_ajustes', 'api_mensajes', 'api_mensaje11', 'api_log', 'api_inbox', 'api_roundEditInfo'];
+    'api_buscarDisco', 'api_discografia', 'api_edicion', 'api_miembros', 'api_ajustes', 'api_mensajes', 'api_mensaje11', 'api_log', 'api_inbox', 'api_roundEditInfo', 'api_identificarDisco'];
   var VERSION_APP = '1.2';   // 28-nov (Carlos): la versión del lanzamiento
-  var LENTAS = { api_discografia: 1, api_buscarBanda: 1, api_buscarDisco: 1, api_edicion: 1, api_portadas: 1, api_propose: 1, api_postumaStart: 1, api_stats11: 1 };   // 28-nov: búsquedas en internet, pueden tardar más
+  var LENTAS = { api_discografia: 1, api_buscarBanda: 1, api_buscarDisco: 1, api_edicion: 1, api_portadas: 1, api_propose: 1, api_postumaStart: 1, api_stats11: 1, api_identificarDisco: 1 };   // 28-nov: búsquedas en internet, pueden tardar más
   function api(fn) {
     var args = [TOKEN].concat(Array.prototype.slice.call(arguments, 1));
     if (typeof window.SKULL_DEMO === 'function') return Promise.resolve().then(function () { return window.SKULL_DEMO(fn, args); });
@@ -278,8 +278,8 @@
     } else if (sig) {
       h += '<div class="turno"><span class="t1">Ahora le toca proponer a ' + esc(sig) + '</span>' +
         '<span class="t2">' + (llenas ? 'Ya hay el máximo de propuestas abiertas, así que ' + esc(sig) + ' podrá proponer cuando se cierre una.' : 'Cuando lo haga, aparecerá aquí para que votes.') + '</span>' +
-        (S.me.esAdmin && S.puedo.porOtro ? (llenas ? '<span class="t2 adm">Como admin puedes proponer igual, sin esperar.</span><button class="btn ghost" data-prop="normal" data-por="' + esc(sig) + '">Proponer ahora (como admin)</button>'
-          : '<button class="btn ghost" data-prop="normal" data-por="' + esc(sig) + '">Proponer en nombre de ' + esc(sig) + '</button>') : '') + '</div>';
+        (S.me.esAdmin && S.puedo.porOtro ? (llenas ? '<span class="t2 adm">Como admin puedes proponer igual, sin esperar.</span>' : '') +
+          '<button class="btn ghost adm-b" data-elegir="1">' + ICO_ADMIN + 'Proponer como admin</button><span class="t2 mini">Turno de ' + esc(sig) + ' · cumpleaños · póstuma · Calavera o extra</span>' : '') + '</div>';   // 13-dic (backlog 81): una sola entrada para todas las propuestas del admin
     }
     if (S.puedo.cumple) h += '<div class="turno cumple"><span class="t1">🎂 Tienes una propuesta de cumpleaños</span><span class="t2">Va aparte del turno normal: Elige tu álbum cuando quieras.</span>' +
       '<button class="btn goldb" data-prop="cumpleaños">Hacer mi propuesta de cumpleaños</button></div>';
@@ -298,7 +298,7 @@
     }
     // 1D: sin «Abiertas: N normales…» (eso va al Panel)
     if (S.colaCumples.length) h += '<div class="note"><dl class="facts"><dt>' + ico('cake') + 'Cola de cumpleaños</dt><dd>' + esc(S.colaCumples.join(', ')) + '</dd></dl>' +
-      (S.me.esAdmin && S.puedo.porOtro ? '<p class="why">Como admin puedes hacerla en su nombre:</p><div class="acts" style="flex-direction:row;flex-wrap:wrap">' + S.colaCumples.map(function (n) { return '<button class="btn ghost small" style="width:auto;flex:0 0 auto" data-prop="cumpleaños" data-por="' + esc(n) + '">🎂 ' + esc(n) + '</button>'; }).join('') + '</div>' : '') +   // 25-nov (Chiquito): cumpleaños en nombre de otro
+      (S.me.esAdmin && S.puedo.porOtro ? '<p class="why">Como admin puedes hacerla en su nombre: <button class="linkb" data-elegir="cumple">Proponer como admin › Cumpleaños</button></p>' : '') +   // 25-nov (Chiquito); 13-dic: desde el elegidor
       '</div>';
     if (abiertas.length && S.ultima) {
       var w = S.ultima;
@@ -330,6 +330,7 @@
         $('tabs').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-tab') === 'historial'); });
         render(); window.scrollTo(0, 0); return;
       }
+      var el = e.target.closest('[data-elegir]'); if (el) { abrirElegirPropuesta(el.getAttribute('data-elegir')); return; }
       var p = e.target.closest('[data-prop]'); if (p) abrirProponer(p.getAttribute('data-prop'), p.getAttribute('data-por') || '');
     };
     delCuaderno();
@@ -768,6 +769,74 @@
   }
   function tituloTipo() { if (P.por) return (P.tipo === 'cumpleaños' ? '🎂 ' : '') + 'En nombre de ' + P.por; return P.tipo === 'cumpleaños' ? '🎂 Propuesta de cumpleaños' : (P.tipo === 'extra' ? 'Turno extra' : 'Tu propuesta'); }
   function abrirProponer(tipo, por) { P = { tipo: tipo, modo: 'banda', q: '', por: por || '' }; pasoBuscar(); }
+
+  /* 13-dic-2026 (backlog 81, Chiquito no encontraba la póstuma): una sola puerta para todas las propuestas que hace el admin.
+   * Los cuatro tipos que tiene el grupo, cada uno con su explicación, y cada botón lleva al flujo de siempre. */
+  var ICO_ADMIN = '<span class="ico-adm">👑</span>';
+  function abrirElegirPropuesta(foco) {
+    var a = S.admin || {}, hu = S.huecos || {}, sig = S.siguiente || '';
+    var abiertas = (hu.normalOpen || 0) + (hu.specialOpen || 0), llenas = hu.normalSlot === false;
+    var cola = S.colaCumples || [];
+    var estado = llenas ? '<div class="warn"><span>Ya hay <b>' + abiertas + ' propuestas abiertas</b> (el máximo): los miembros esperan a que cierres una. <b>Tú, como admin, puedes proponer igual.</b></span></div>'
+      : '<p class="muted" style="margin:0 0 4px">Hay ' + abiertas + ' propuesta' + (abiertas === 1 ? '' : 's') + ' abierta' + (abiertas === 1 ? '' : 's') + ' de 3.</p>';
+    var fila = function (id, ico, titulo, sub, cls) { return '<button class="pick opr' + (cls ? ' ' + cls : '') + '" data-o="' + id + '"><span class="opc-i">' + ico + '</span><span class="a"><b>' + titulo + '</b><span>' + sub + '</span></span><span class="chev">›</span></button>'; };
+    var h = '<div class="top"><button class="back" id="back">‹ Cancelar</button><span class="k" style="margin-left:auto">Proponer como admin</span></div><h2>¿Qué propuesta es?</h2>' + estado + '<div class="list oprs">' +
+      fila('turno', '🎸', 'Turno normal', 'Le toca a <b class="gold">' + esc(sig || '—') + '</b> · la rotación sigue como siempre', 'first') +
+      fila('cumple', '🎂', 'Cumpleaños', cola.length ? 'En la cola: ' + esc(cola.join(', ')) : 'La cola está vacía' + ((a.proximosCumples || []).length ? ' · próximo: ' + esc(a.proximosCumples[0].miembro) + ' (' + (a.proximosCumples[0].dias === 0 ? 'hoy' : 'en ' + a.proximosCumples[0].dias + ' días') + ')' : '')) +
+      fila('postuma', '✝️', 'Póstuma', 'Homenaje a un músico que ya no está · se puede abrir aunque haya 3') +
+      fila('extra', '💀', 'Extra', 'Una Calavera, Pecoso o alguien sin turno · no mueve la rotación') + '</div>' +
+      '<p class="muted" style="font-size:13px">Cumpleaños, póstumas y extras van aparte del turno: la rotación no se mueve.</p>';
+    abrirHoja(h); $('back').onclick = cerrarHoja;
+    $('sheetIn').querySelectorAll('[data-o]').forEach(function (b) { b.onclick = function () {
+      var o = b.getAttribute('data-o');
+      if (o === 'postuma') { abrirPostuma(); return; }
+      if (o === 'turno') elegirMiembro('normal', 'Turno normal', [{ t: 'Le toca a', n: sig ? [sig] : [], destacado: true }, { t: 'O en nombre de otro miembro de la rotación', n: (a.rotacion || []).filter(function (n) { return n !== sig; }) }]);
+      if (o === 'cumple') elegirMiembro('cumpleaños', 'Cumpleaños', [{ t: 'En la cola', n: cola, destacado: true, oro: true }, { t: cola.length ? 'O cualquier otro miembro' : 'Cualquier miembro', n: S.miembros.filter(function (n) { return cola.indexOf(n) < 0; }) }]);
+      if (o === 'extra') {
+        var rot = a.rotacion || [], pausa = a.enPausa || [];
+        var calaveras = (S.skulls || []).filter(function (m) { return m.calavera && m.grupo === 'activo'; }).map(function (m) { return m.nombre; });
+        var libres = S.miembros.filter(function (n) { return rot.indexOf(n) < 0 && calaveras.indexOf(n) < 0 && pausa.indexOf(n) < 0; });
+        elegirMiembro('normal', 'Extra', [{ t: 'Las Calaveras', n: calaveras }, { t: 'Sin turno', n: libres }]);
+      }
+    }; });
+  }
+  /** Segundo paso del elegidor: en nombre de quién. Grupos de nombres; el primero puede ir destacado (botón grande). */
+  function elegirMiembro(tipo, titulo, grupos) {
+    var h = '<div class="top"><button class="back" id="back">‹ Atrás</button><span class="k" style="margin-left:auto">' + esc(titulo) + '</span></div><h2>¿En nombre de quién?</h2>';
+    grupos.forEach(function (g) {
+      if (!g.n.length) return;
+      h += '<span class="k sec-t">' + esc(g.t) + '</span>';
+      if (g.destacado) h += '<div class="acts" style="margin:8px 0 4px">' + g.n.map(function (n) { return '<button class="btn' + (g.oro ? ' goldb' : '') + '" data-n="' + esc(n) + '">' + (tipo === 'cumpleaños' ? '🎂 Proponer la de ' : 'Proponer en nombre de ') + esc(n) + '</button>'; }).join('') + '</div>';
+      else h += '<div class="chips" style="margin-top:8px">' + g.n.map(function (n) { return '<button class="fchip" data-n="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
+    });
+    abrirHoja(h); $('back').onclick = function () { abrirElegirPropuesta(); };
+    $('sheetIn').querySelectorAll('[data-n]').forEach(function (b) { b.onclick = function () { abrirProponer(tipo, b.getAttribute('data-n')); }; });
+  }
+
+  /** 13-dic: «¿Cómo hago…?» — dónde está cada cosa del admin, en una lista corta. */
+  var COMO_HAGO_ = [
+    ['Cerrar una votación', 'Panel › Votaciones abiertas › «Cerrar la votación». La app te da el mensaje de resultados para el grupo.'],
+    ['Añadir el voto de alguien que votó solo en el chat', 'Abre la propuesta › «Quién votó» › toca su nombre («Falta · Añadir su voto») › elige la canción.'],
+    ['Proponer en nombre de quien le toca', 'Inicio o Panel › «Proponer como admin» › Turno normal.'],
+    ['Hacer la propuesta de cumpleaños de alguien', '«Proponer como admin» › Cumpleaños (primero los de la cola).'],
+    ['Abrir una propuesta póstuma', '«Proponer como admin» › Póstuma, o el botón «Propuesta póstuma» de Acciones. Se puede aunque haya 3 abiertas.'],
+    ['Proponer por una Calavera o por Pecoso', '«Proponer como admin» › Calavera o extra. No mueve el turno.'],
+    ['Corregir canciones, banda, álbum, ganadora o votos', 'Abre la propuesta › «Editar o cancelar esta propuesta»; o Acciones › «Corregir una propuesta» con el número.'],
+    ['Cancelar una propuesta', 'En ese mismo editor, abajo: «Cancelar esta propuesta».'],
+    ['Preparar un recordatorio para el grupo', 'Panel › Votaciones abiertas › «Preparar recordatorio».'],
+    ['Saltar el turno o cambiar quién sigue', 'Panel › Turnos.'],
+    ['Dar de alta, poner en pausa o cambiar el nombre de alguien', 'Panel › Miembros.'],
+    ['Enviar a alguien su enlace personal', 'Panel › Miembros › «Enviar su enlace».'],
+    ['Marcar a una miembro como Calavera', 'Panel › Miembros › Editar › «💀 Las Calaveras».'],
+    ['Cambiar las Reglas o los mensajes de WhatsApp', 'Panel › Mensajes y reglas.'],
+    ['Resolver una duda del cuaderno', 'Panel › Por revisar.'],
+    ['Un cambio no se ve en el teléfono', 'Cierra la app del todo y vuelve a abrirla.']
+  ];
+  function abrirComoHago() {
+    abrirHoja('<div class="top"><button class="back" id="back">‹ Volver al Panel</button><span class="k" style="margin-left:auto">Guía del admin</span></div><h2>¿Cómo hago…?</h2>' +
+      '<div class="list who-l">' + COMO_HAGO_.map(function (p) { return '<div class="li"><span class="nm">' + esc(p[0]) + '</span><span class="cm">' + p[1] + '</span></div>'; }).join('') + '</div>');
+    $('back').onclick = cerrarHoja;
+  }
   function pasoBuscar(res) {
     var h = topProp(tituloTipo(), false, 1) + '<h2>¿Qué banda?</h2>' + reglasDiscos() +
       '<form id="fb" class="row" style="flex-wrap:nowrap"><input type="text" id="qb" placeholder="' + (P.modo === 'banda' ? 'Nombre de la banda' : 'Nombre del álbum') + '" value="' + esc(P.q) + '" autocomplete="off" style="flex:1">' +
@@ -939,10 +1008,10 @@
     var h = topProp(tituloTipo(), true, 3) + '<h2>Escribirlo a mano</h2><div class="note">Úsalo solo si la búsqueda no lo encuentra. Chiquito lo revisa antes de cerrarlo.' + (pre.nota ? '<br>' + esc(pre.nota) : '') + '</div>' +
       '<label class="f">Banda<input type="text" id="mb" value="' + esc(pre.banda || '') + '"></label>' +
       '<label class="f">Álbum<input type="text" id="md" value="' + esc(pre.disco || '') + '"></label>' +
-      '<div class="row"><label class="f" style="flex:1">Año<input type="text" id="ma" inputmode="numeric" value="' + esc(pre.anio || '') + '"></label><label class="f" style="flex:2">País de la banda<input type="text" id="mp" value="' + esc((P.artista && P.artista.pais) || '') + '"></label></div>' +
+      '<div class="row"><label class="f" style="flex:1">Año<input type="text" id="ma" inputmode="numeric" value="' + esc(pre.anio || '') + '"></label><label class="f" style="flex:2">País de la banda<input type="text" id="mp" value="' + esc(pre.pais || (P.artista && P.artista.pais) || '') + '"></label></div>' +
       '<button type="button" class="btn ghost" id="mbus">🔎 Buscar las canciones</button><div id="mbusr" class="list"></div>' +   // 2-dic (backlog 70)
       '<span class="muted" style="font-size:12.5px">Escribe arriba la banda y el álbum y toca «Buscar las canciones»: si el álbum está, la app pone las canciones sola.</span>' +
-      '<label class="f">Canciones (una por línea, en orden)<textarea id="mc" style="min-height:180px"></textarea></label>' +
+      '<label class="f">Canciones (una por línea, en orden)<textarea id="mc" style="min-height:180px">' + esc(pre.canciones || '') + '</textarea></label>' +
       '<label class="f">Presentación (opcional)<textarea id="pres">' + esc(P.pres || '') + '</textarea></label>' +
       '<label class="f">Enlace del álbum en Spotify (opcional)<input type="text" id="lnkS" placeholder="Pega aquí el enlace de Spotify" value="' + esc(P.lnkS || '') + '" autocapitalize="off" autocomplete="off"></label>' +
       '<label class="f">Enlace del álbum en YouTube Music (opcional)<input type="text" id="lnkY" placeholder="Pega aquí el enlace de YouTube Music" value="' + esc(P.lnkY || '') + '" autocapitalize="off" autocomplete="off"></label>' +
@@ -971,11 +1040,40 @@
       guardarTextos();
       var le = leerEnlaces(); if (!le) return;
       if ($('mc').value.split('\n').filter(function (t) { return t.trim(); }).length < 2) { toast('Faltan las canciones: Escríbelas en el cuadro «Canciones», una por línea'); $('mc').focus(); return; }
-      enviar({ manual: true, spotify: le.spotify, youtube: le.youtube, banda: $('mb').value.trim(), disco: $('md').value.trim(), anio: $('ma').value.trim(), pais: $('mp').value.trim(),
-        canciones: $('mc').value.split('\n').map(function (t) { return { titulo: t.trim() }; }).filter(function (c) { return c.titulo; }) }, $('go'));
+      var d = { manual: true, spotify: le.spotify, youtube: le.youtube, banda: $('mb').value.trim(), disco: $('md').value.trim(), anio: $('ma').value.trim(), pais: $('mp').value.trim(),
+        canciones: $('mc').value.split('\n').map(function (t) { return { titulo: t.trim() }; }).filter(function (c) { return c.titulo; }) };
+      d.textoCanciones = $('mc').value;
+      // 13-dic (backlog 82): antes de guardar, la app mira si ESE álbum está en Discogs; si está, enseña sus datos y sus canciones para elegir
+      var b = $('go'); b.disabled = true; b.textContent = 'Comprobando en Discogs…';
+      api('api_identificarDisco', d.banda, d.disco, d.anio).then(function (e) {
+        b.disabled = false; b.textContent = 'Proponer';
+        if (e && e.encontrado) pasoConfirmarDiscogs(e, d); else enviar(d, b);
+      }).catch(function () { b.disabled = false; b.textContent = 'Proponer'; enviar(d, b); });   // Discogs no contesta: se guarda como siempre
+    };
+  }
+  /** 13-dic (backlog 82): el álbum escrito a mano SÍ está en Discogs: portada, datos y canciones de Discogs, y dos caminos. */
+  function pasoConfirmarDiscogs(e, d) {
+    var fotos = (e.fotos && e.fotos.length) ? e.fotos : (e.portada ? [{ uri: e.portada, uri150: e.portada }] : []);
+    var h = topProp(tituloTipo(), true, 3) + '<h2>Está en Discogs</h2><div class="note">Encontré el álbum que escribiste. <b>Si es este, usa sus datos:</b> queda con portada, fotos y las canciones tal como están en el álbum.</div>' +
+      galHtml(fotos, '', 'Portada de ' + (e.disco || '')) +
+      '<div class="ci"><span class="b">' + esc(e.banda) + '</span><span class="t" style="font-family:var(--f-head);font-weight:800;font-size:28px;text-transform:uppercase;line-height:1.05">' + esc(e.disco) + '</span>' +
+      '<span class="m">' + esc([d.pais, e.anio].filter(Boolean).join(' · ')) + '</span></div>' +
+      (e.descripcion ? '<div class="note"><b>Edición:</b> ' + esc(e.descripcion) + '</div>' : '') +
+      (e.avisos || []).map(function (a) { return '<div class="warn"><span>' + esc(a) + '</span></div>'; }).join('') +
+      '<span class="k sec-t">Canciones según Discogs' + cnt((e.canciones || []).length) + '</span><div class="list">' + (e.canciones || []).map(function (c, i) { return '<div class="track" style="cursor:default"><span class="n">' + esc(c.pos || i + 1) + '</span><span>' + esc(c.titulo) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="acts" style="margin-top:14px"><button class="btn" id="usar">Usar estos datos y proponer</button><button class="btn ghost" id="mio">No es este: Seguir con lo que escribí</button></div>';
+    abrirHoja(h);
+    var volver = function () { pasoManual({ banda: d.banda, disco: d.disco, anio: d.anio, pais: d.pais, canciones: d.textoCanciones }); };
+    $('back').onclick = volver;
+    $('mio').onclick = function () { enviar(d, this); };
+    $('usar').onclick = function () {
+      enviar({ banda: e.banda, disco: e.disco, anio: e.anio || d.anio, pais: d.pais || '', pais_banda: d.pais || '', canciones: e.canciones,   // el país es el de la banda (escrito), no el de la edición
+        discogs_master: e.discogs_master || '', discogs_release: e.discogs_release || '', edicion: e.descripcion || '', sello: e.sello || '', avisos: e.avisos || [],
+        spotify: d.spotify, youtube: d.youtube }, this);
     };
   }
   function enviar(d, boton) {
+    delete d.textoCanciones;
     d.tipo = P.tipo === 'cumpleaños' ? 'cumpleaños' : 'normal';
     d.presentacion = P.pres || '';
     if (P.por) d.por = P.por;
@@ -1463,11 +1561,27 @@
   }
   function vistaPanel() {
     var v = $('view'), a = S.admin || {};
+    var nAb = S.abiertas.filter(function (r) { return r.estado !== 'desempate'; }).length;
+    // 13-dic (backlog 81): «Acciones» siempre a la vista, las secciones con lo que tienen dentro, y «¿Cómo hago…?»
     v.innerHTML = '<div class="pagehead"><h2>Panel</h2><span class="k">' + esc(S.me.nombre) + (S.me.esTecnico ? ' · admin técnico' : ' · admin') + '</span></div>' +
-      seccion('hoy', 'Hoy', '', 'Votaciones abiertas, empates y cierres') + seccion('revisar', 'Por revisar', a.porRevisar ? '<span class="chip go" id="chipRev">' + a.porRevisar + '</span>' : '', 'Dudas del cuaderno que solo tú puedes resolver') +
-      seccion('turnos', 'Turnos y cumpleaños', '', 'Quién propone, proponer por otro, póstumas y cumpleaños') + seccion('miembros', 'Miembros y enlaces', '', 'Altas, pausas y el enlace personal de cada uno') + seccion('datos', 'Datos', '', 'Corregir rondas, canciones y votos · registro') + seccion('ajustes', 'Ajustes', '', 'Mensajes de WhatsApp, reglas y valores de la app') +
+      '<div class="pc acciones"><h3>Acciones</h3><div class="acc3">' +
+        '<button class="btn accb" data-elegir="1"><span class="i">👑</span>Proponer como admin</button>' +
+        '<button class="btn ghost accb" id="accEdit"><span class="i">✎</span>Corregir una propuesta</button>' +
+        '<button class="btn ghost accb" id="accComo"><span class="i">❓</span>¿Cómo hago…?</button>' +
+      '</div><p class="why">Proponer: turno de ' + esc(S.siguiente || '—') + ', cumpleaños, póstuma o extra.</p></div>' +
+      seccion('hoy', 'Votaciones abiertas' + (nAb ? ' <span class="cnt">· ' + nAb + '</span>' : ''), '', 'Cerrar · recordatorio · resultado del chat · empates') + seccion('revisar', 'Por revisar', a.porRevisar ? '<span class="chip go" id="chipRev">' + a.porRevisar + '</span>' : '', 'Dudas del cuaderno y avisos de la app') +
+      seccion('turnos', 'Turnos', '', 'Saltar el turno · elegir quién sigue · cola de cumpleaños') + seccion('miembros', 'Miembros', '', 'Altas · pausas · nombres · enlaces · Calaveras') + seccion('datos', 'Datos', '', 'Corregir una propuesta por su número · registro de actividad') + seccion('ajustes', 'Mensajes y reglas', '', 'Mensajes de WhatsApp · Reglas · valores de la app') +
       '<p class="foot">' + esc(S.grupo || 'The Skull') + ' · v' + VERSION_APP + (VER && S.me && S.me.esAdmin ? ' · ' + VER : '') + '</p>';
-    v.onclick = null;
+    v.onclick = function (e) { var el = e.target.closest('[data-elegir]'); if (el) abrirElegirPropuesta(el.getAttribute('data-elegir')); };
+    $('accEdit').onclick = function () {
+      abrirHoja('<div class="top"><button class="back" id="back">‹ Volver al Panel</button><span class="k" style="margin-left:auto">Corregir</span></div><h2>¿Qué propuesta?</h2><p class="muted">Cambia la banda, el álbum, las canciones, la ganadora, quién propuso o los votos. Los cambios quedan en el registro con tu nombre.</p>' +
+        '<div class="list">' + S.abiertas.map(function (r) { return '<button class="pick" data-e="#' + esc(r.numero) + '"><span class="a"><b><span class="num">#' + esc(r.numero) + '</span> ' + esc(r.banda) + ' · ' + esc(r.disco) + '</b><span>Abierta</span></span></button>'; }).join('') + '</div>' +
+        '<form id="dbf2" class="acts" style="margin-top:12px"><label class="f">O cualquier otra, por su número<input type="text" id="dbn2" inputmode="numeric" placeholder="Por ejemplo 627"></label><button class="btn">Abrir esa propuesta</button></form>');
+      $('back').onclick = cerrarHoja;
+      $('sheetIn').querySelectorAll('[data-e]').forEach(function (b) { b.onclick = function () { editarRonda(b.getAttribute('data-e')); }; });
+      $('dbf2').onsubmit = function (e) { e.preventDefault(); var n = $('dbn2').value.replace(/\D/g, ''); if (n) editarRonda('#' + n); };
+    };
+    $('accComo').onclick = abrirComoHago;
     v.querySelectorAll('details.psec').forEach(function (d) {
       d.addEventListener('toggle', function () { var id = d.getAttribute('data-s'); PANEL.abiertos[id] = d.open; if (d.open && Date.now() - (d._t || 0) > 1500) { d._t = Date.now(); cargarSeccion(id); } });
       if (d.open) { d._t = Date.now(); cargarSeccion(d.getAttribute('data-s')); }
@@ -1578,11 +1692,6 @@
       '<div class="acts"><button class="btn ghost" id="tsk">Saltar el turno de ' + esc(S.siguiente || '') + '</button></div>' +
       '<label class="f">O elige a quién le toca ahora<div class="acts"><select id="tnx" class="sel"><option value="">Elige a un miembro…</option>' + opts(rot) + '</select><button class="btn ghost" id="tnxb">Que le toque a esa persona</button></div></label>' +
       '<details class="mini"><summary>Ver el orden de la rotación · ' + rot.length + '</summary><ol class="rotlist">' + rot.map(function (n) { return '<li' + (n === S.siguiente ? ' class="next"' : '') + '>' + esc(n) + '</li>'; }).join('') + '</ol></details>');
-    h += pc('Proponer en nombre de otro miembro', llenas
-        ? 'Ya hay ' + abiertas + ' propuestas abiertas (el máximo), así que los miembros no pueden proponer hasta que se cierre una. <b>Tú, como admin, puedes proponer igual.</b>'
-        : 'Elige a quién y busca el álbum por esa persona (por ejemplo, si no tiene la app a mano).',
-      '<div class="acts"><select id="ppor" class="sel"><option value="">Elige a un miembro…</option>' + opts(S.miembros) + '</select><button class="btn' + (llenas ? '' : ' steel') + '" id="pporb">' + (llenas ? 'Proponer ahora (como admin)' : 'Proponer en su nombre') + '</button></div>');
-    h += pc('Propuesta póstuma', 'Homenaje a un músico que ya no está: El grupo vota primero el álbum y luego la canción.', '<div class="acts"><button class="btn ghost" id="post">✝️ Empezar una propuesta póstuma</button></div>');
     h += pc('Cumpleaños', 'Quien cumple años propone aparte del turno normal. Aquí está la cola de los que esperan.',
       '<div class="chips">' + (S.colaCumples.length ? S.colaCumples.map(function (n) { return '<span class="fchip sm">' + esc(n) + ' <button class="x" data-quitar="' + esc(n) + '" aria-label="Quitar a ' + esc(n) + ' de la cola">×</button></span>'; }).join('') : '<span class="muted">La cola está vacía</span>') + '</div>' +
       ((a.proximosCumples || []).length ? '<p class="why">Próximos cumpleaños: ' + a.proximosCumples.map(function (c) { return esc(c.miembro) + ' (' + (c.dias === 0 ? 'hoy' : 'en ' + c.dias + ' días') + ')'; }).join(', ') + '</p>' : '') +
@@ -1594,9 +1703,7 @@
     $('tnxb').onclick = function () { var n = $('tnx').value; if (!n) { toast('Elige a quién'); return; } var b = this; ocupado(b); api('api_setNext', n).then(function () { hecho('Ahora le toca a ' + n); }).catch(function (e) { toast(errMsg(e)); libre(b); }); };
     $('cadb').onclick = function () { var n = $('cad').value; if (!n) { toast('Elige a quién'); return; } var b = this; ocupado(b); api('api_cumpleAdd', n).then(function () { hecho(n + ' está en la cola'); }).catch(function (e) { toast(errMsg(e)); libre(b); }); };
     box.querySelectorAll('[data-quitar]').forEach(function (b) { b.onclick = function () { var n = b.getAttribute('data-quitar'); confirmar(b, function () { api('api_cumpleRemove', n).then(function () { hecho(n + ' salió de la cola'); }).catch(function (e) { toast(errMsg(e)); }); }); }; });
-    $('pporb').onclick = function () { var n = $('ppor').value; if (!n) { toast('Elige a quién'); return; } abrirProponer('normal', n); };
     box.querySelectorAll('[data-cpor]').forEach(function (b) { b.onclick = function () { abrirProponer('cumpleaños', b.getAttribute('data-cpor')); }; });
-    $('post').onclick = abrirPostuma;
   }
   // Póstuma: a quién se homenajea + discos candidatos (de la discografía) → el grupo vota el disco
   var PO = null;

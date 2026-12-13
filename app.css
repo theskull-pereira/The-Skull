@@ -576,3 +576,27 @@ nav.tabs{-webkit-transform:translateZ(0);transform:translateZ(0);-webkit-backfac
 .calcard{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:12px 8px;border:1px solid var(--glow-line);border-radius:12px;background:rgba(120,20,60,.10)}
 .calcard .calp{width:64px;height:64px}
 .calcard small{font-size:12px;line-height:1.3}
+
+/* 13-dic-2026 (backlog 81): Proponer como admin, Acciones del Panel */
+.turno .adm-b{display:flex;align-items:center;justify-content:center;gap:8px}
+.turno .t2.mini{font-size:12.5px;text-align:center;margin-top:-2px}
+.ico-adm{font-size:15px}
+.opc h3{display:flex;align-items:center;gap:10px}
+.opc .opc-i{font-size:22px;line-height:1}
+.opc .f{margin-top:2px}
+.acciones{background:linear-gradient(160deg,#2a1540,var(--slab) 75%);border-color:#4b2d78}
+.acc{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.accb{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:9px 11px;min-width:0;font-size:14px;line-height:1.1}
+.accb .i{font-size:17px;line-height:1;margin-bottom:3px}
+.accb small{font-weight:400;font-size:11px;color:var(--dust);line-height:1.2}
+.btn.accb:not(.ghost) small{color:rgba(255,255,255,.8)}
+.linkb{background:none;border:0;padding:0;color:var(--gold);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
+.oprs .opr{padding:13px 4px;gap:12px}
+.oprs .opr .a b{font-family:var(--f-head);font-weight:700;font-size:18px;text-transform:uppercase;letter-spacing:.03em}
+.oprs .opr .a span{font-size:13.5px;line-height:1.3;white-space:normal}
+.oprs .opr .chev{margin-left:auto;color:var(--dust);font-size:22px}
+.oprs .opr.first .a b{color:var(--bone)}
+.acc3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.acc3 .accb{align-items:center;text-align:center;padding:10px 6px;font-size:13.5px;line-height:1.15}
+.acc3 .accb .i{font-size:22px;margin-bottom:5px}
+.oprs .opr .a span b{font-family:inherit;font-size:inherit;text-transform:none;letter-spacing:0;font-weight:600}
