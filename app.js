@@ -250,6 +250,11 @@
     return '';
   }
   function tarjeta(r) {
+    if (r.estado === 'eligiendo_disco') {   // 13-dic (backlog 84): póstuma con varios álbumes: primero se vota el álbum
+      return '<button class="card' + (!r.miVoto ? ' mine' : '') + '" data-r="' + esc(r.id) + '">' + cover(r) + '<div class="ci">' +
+        '<span class="t1">Póstuma · Homenaje a ' + esc(r.homenaje) + '</span><span class="m">Primero se elige el álbum</span>' +
+        '<span class="m">' + r.votaron + ' ya eligieron álbum</span></div>' + (r.miVoto ? '<span class="chip done">Votaste</span>' : '<span class="chip go">Elegir álbum</span>') + '</button>';
+    }
     var pct = r.total ? Math.round(r.votaron * 100 / r.total) : 0;
     var h = '<button class="card' + (!r.miVoto && r.estado === 'abierta' ? ' mine' : '') + '" data-r="' + esc(r.id) + '">' + cover(r) + '<div class="ci">' +
       '<span class="t1">' + esc(r.banda) + ' · ' + esc(r.disco) + '</span>' +
@@ -263,7 +268,7 @@
   }
   function vistaInicio() {
     var h = '<div class="hero"><span class="who">' + esc(S.me.nombre) + '</span></div>';
-    var pendientes = S.abiertas.filter(function (r) { return (r.estado === 'abierta' || (r.estado === 'whatsapp' && r.canciones >= 2)) && !r.miVoto; }).length;   // las mismas que muestran «Votar»
+    var pendientes = S.abiertas.filter(function (r) { return (r.estado === 'abierta' || r.estado === 'eligiendo_disco' || (r.estado === 'whatsapp' && r.canciones >= 2)) && !r.miVoto; }).length;   // las mismas que muestran «Votar»
     h += '<div class="hello">Hola, ' + esc(S.me.nombre) + '<span>' +
       (pendientes ? (pendientes === 1 ? 'Tienes una propuesta por votar.' : 'Tienes ' + pendientes + ' propuestas por votar.') : (S.abiertas.length ? 'Estás al día con tus votos. 🤘' : 'No hay nada votándose ahora mismo.')) + '</span></div>';
     S.desempates.forEach(function (r) {
@@ -286,7 +291,7 @@
     if (S.puedo.extra) h += '<button class="btn ghost" data-prop="extra">Pedir un turno extra</button>';
 
     var abiertas = S.abiertas.filter(function (r) { return r.estado !== 'desempate'; });
-    abiertas.sort(function (a, b) { return (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0); });   // 5-dic (Chiquito): el mismo orden que el Panel, la más antigua arriba
+    abiertas.sort(function (a, b) { return (parseInt(a.numero, 10) || 1e9) - (parseInt(b.numero, 10) || 1e9); });   // 13-dic: sin número (no debería pasar) va al final, nunca arriba   // 5-dic (Chiquito): el mismo orden que el Panel, la más antigua arriba
     if (abiertas.length) {
       h += '<span class="k sec-t">' + ico('flame') + 'Votando ahora' + cnt(abiertas.length) + '</span>';
       abiertas.forEach(function (r) { h += tarjeta(r); });
@@ -484,6 +489,46 @@
       CUR = r; EDIT = false; SEL = r.miVoto && r.miVoto !== ABST ? r.miVoto : ''; dibujarRonda();
     }).catch(function (e) { if (prev || seqR !== RONDA_SEQ || $('sheet').hidden) return; abrirHoja(topHoja() + '<div class="err">' + esc(errMsg(e)) + '</div>'); $('back').onclick = cerrarHoja; });
   }
+  /* 13-dic (backlog 84): votación del álbum de una póstuma con varios candidatos. Los miembros eligen; los votos de cada
+   * álbum solo los ven los admins hasta que se cierra (regla de Chiquito). Al cerrar, gana el más votado y se vota la canción. */
+  function dibujarVotoDisco() {
+    var r = CUR, cand = r.candidatos || [], adm = !!r.esAdmin;
+    var h = topHoja(r) + '<div class="rhead">' + cover(r, true) + '<div class="ci"><span class="b">✝️ Propuesta póstuma</span>' +
+      '<span class="t">Homenaje a ' + esc(r.homenaje) + '</span><span class="tag postuma">Decisión colectiva</span></div></div>' +
+      '<div class="note"><b>Primero elegimos el álbum.</b> Vota el que quieres escuchar. Cuando Chiquito cierre esta votación, gana el álbum con más votos y se vota la canción como siempre.</div>' +
+      '<span class="k sec-t">Álbumes candidatos' + cnt(cand.length) + '</span><div class="list pd-list">' +
+      cand.map(function (k) {
+        var mio = String(r.miVoto) === String(k.opcion);
+        return '<div class="pd' + (mio ? ' on' : '') + '"><div class="pd-a"><b>' + esc(k.disco) + '</b><span>' + esc([k.banda, k.anio].filter(Boolean).join(' · ')) + '</span>' +
+          (adm ? '<span class="pd-v">' + k.votos + (k.votos === 1 ? ' voto' : ' votos') + (k.quienes && k.quienes.length ? ': ' + esc(k.quienes.join(', ')) : '') + '</span>' : '') + '</div>' +
+          (mio ? '<span class="chip done">Tu voto</span>' : '<button class="btn small' + (r.miVoto ? ' ghost' : '') + '" data-vd="' + esc(k.opcion) + '">' + (r.miVoto ? 'Cambiar a este' : 'Votar este álbum') + '</button>') + '</div>';
+      }).join('') + '</div>';
+    if (adm) h += '<div class="acts" style="margin-top:14px"><button class="btn" id="pdCerrar">Cerrar la votación del álbum</button><div id="pdEmp"></div>' +
+      '<button type="button" class="btn ghost adm-ed" id="admEd">✏️ Editar o cancelar esta propuesta (admins)</button></div>';
+    abrirHoja(h); $('back').onclick = cerrarHoja;
+    var listo = function (x) { RMEM = {}; hojaMensajes('Álbum elegido', [['Para el grupo', x && x.mensaje]]); };
+    $('sheetIn').querySelectorAll('[data-vd]').forEach(function (b) { b.onclick = function () {
+      ocupado(b, 'Votando…');
+      api('api_voteDisc', r.id, b.getAttribute('data-vd')).then(function (nr) { CUR = nr; RMEM[r.id] = nr; dibujarVotoDisco(); toast('Voto guardado'); cargar(true); })
+        .catch(function (e) { toast(errMsg(e)); libre(b); });
+    }; });
+    if (adm) {
+      $('admEd').onclick = function () { editarRonda(r.id); };
+      $('pdCerrar').onclick = function () { var b = this; confirmar(b, function () {
+        ocupado(b, 'Cerrando…');
+        api('api_postumaChoose', r.id).then(listo).catch(function (e) {
+          libre(b);
+          if (!/empate/i.test(errMsg(e))) { toast(errMsg(e)); return; }
+          // Empate: Chiquito elige entre los empatados
+          var max = Math.max.apply(null, cand.map(function (k) { return k.votos; }));
+          $('pdEmp').innerHTML = '<div class="warn"><span><b>Empate.</b> Elige tú el álbum:</span></div>' + cand.filter(function (k) { return k.votos === max; }).map(function (k) {
+            return '<button class="btn ghost" data-pe="' + esc(k.opcion) + '">' + esc(k.banda + ' – ' + k.disco) + '</button>'; }).join('');
+          $('pdEmp').querySelectorAll('[data-pe]').forEach(function (bb) { bb.onclick = function () { ocupado(bb, 'Abriendo…'); api('api_postumaChoose', r.id, bb.getAttribute('data-pe')).then(listo).catch(function (er) { toast(errMsg(er)); libre(bb); }); }; });
+        });
+      }); };
+    }
+  }
+
   /** Conteo: de la lista de canciones; si la ronda vino del chat (sin lista), de los votos. */
   function conteo(r) {
     var arr;
@@ -567,6 +612,7 @@
     }).map(function (x) { return x.c; });
   }
   function dibujarRonda(extra) {
+    if (CUR && CUR.estado === 'eligiendo_disco') { dibujarVotoDisco(); return; }
     var r = CUR, h = topHoja(r);
     if (r.canciones && r.canciones.length) r.canciones = ordenDisco(r.canciones);
     var abierta = r.estado === 'abierta' || (r.estado === 'whatsapp' && !!r.votaEnApp);   // las abiertas en WhatsApp también se votan aquí
@@ -783,7 +829,7 @@
     var h = '<div class="top"><button class="back" id="back">‹ Cancelar</button><span class="k" style="margin-left:auto">Proponer como admin</span></div><h2>¿Qué propuesta es?</h2>' + estado + '<div class="list oprs">' +
       fila('turno', '🎸', 'Turno normal', 'Le toca a <b class="gold">' + esc(sig || '—') + '</b> · la rotación sigue como siempre', 'first') +
       fila('cumple', '🎂', 'Cumpleaños', cola.length ? 'En la cola: ' + esc(cola.join(', ')) : 'La cola está vacía' + ((a.proximosCumples || []).length ? ' · próximo: ' + esc(a.proximosCumples[0].miembro) + ' (' + (a.proximosCumples[0].dias === 0 ? 'hoy' : 'en ' + a.proximosCumples[0].dias + ' días') + ')' : '')) +
-      fila('postuma', '✝️', 'Póstuma', 'Homenaje a un músico que ya no está · se puede abrir aunque haya 3') +
+      fila('postuma', '✝️', 'Póstuma', 'Homenaje a un músico que ya no está · cuenta como una de las 3 abiertas') +
       fila('extra', '💀', 'Extra', 'Una Calavera, Pecoso o alguien sin turno · no mueve la rotación') + '</div>' +
       '<p class="muted" style="font-size:13px">Cumpleaños, póstumas y extras van aparte del turno: la rotación no se mueve.</p>';
     abrirHoja(h); $('back').onclick = cerrarHoja;
@@ -809,8 +855,16 @@
       if (g.destacado) h += '<div class="acts" style="margin:8px 0 4px">' + g.n.map(function (n) { return '<button class="btn' + (g.oro ? ' goldb' : '') + '" data-n="' + esc(n) + '">' + (tipo === 'cumpleaños' ? '🎂 Proponer la de ' : 'Proponer en nombre de ') + esc(n) + '</button>'; }).join('') + '</div>';
       else h += '<div class="chips" style="margin-top:8px">' + g.n.map(function (n) { return '<button class="fchip" data-n="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
     });
+    if (tipo === 'cumpleaños') h += '<p class="muted" style="font-size:13px">Si eliges a alguien que no está en la cola, se añade a la cola de cumpleaños antes de proponer.</p>';
     abrirHoja(h); $('back').onclick = function () { abrirElegirPropuesta(); };
-    $('sheetIn').querySelectorAll('[data-n]').forEach(function (b) { b.onclick = function () { abrirProponer(tipo, b.getAttribute('data-n')); }; });
+    $('sheetIn').querySelectorAll('[data-n]').forEach(function (b) { b.onclick = function () {
+      var n = b.getAttribute('data-n');
+      if (tipo !== 'cumpleaños' || (S.colaCumples || []).indexOf(n) >= 0) { abrirProponer(tipo, n); return; }
+      // 13-dic: antes el motor lo rechazaba al final («no tiene una propuesta de cumpleaños pendiente»); ahora se pone en la cola primero (y si ya hizo la de este año, se dice ya)
+      b.disabled = true;
+      api('api_cumpleAdd', n).then(function () { return cargar(true); }).then(function () { abrirProponer('cumpleaños', n); })
+        .catch(function (e) { b.disabled = false; toast(errMsg(e)); });
+    }; });
   }
 
   /** 13-dic: «¿Cómo hago…?» — dónde está cada cosa del admin, en una lista corta. */
@@ -819,8 +873,9 @@
     ['Añadir el voto de alguien que votó solo en el chat', 'Abre la propuesta › «Quién votó» › toca su nombre («Falta · Añadir su voto») › elige la canción.'],
     ['Proponer en nombre de quien le toca', 'Inicio o Panel › «Proponer como admin» › Turno normal.'],
     ['Hacer la propuesta de cumpleaños de alguien', '«Proponer como admin» › Cumpleaños (primero los de la cola).'],
-    ['Abrir una propuesta póstuma', '«Proponer como admin» › Póstuma, o el botón «Propuesta póstuma» de Acciones. Se puede aunque haya 3 abiertas.'],
-    ['Proponer por una Calavera o por Pecoso', '«Proponer como admin» › Calavera o extra. No mueve el turno.'],
+    ['Abrir una propuesta póstuma', '«Proponer como admin» › Póstuma (en Inicio o en el Panel). Cuenta como una de las 3 abiertas; como admin la puedes abrir igual. Con varios álbumes, el grupo vota primero el álbum.'],
+    ['Proponer por una Calavera o por Pecoso', '«Proponer como admin» › Extra. No mueve el turno.'],
+    ['Cerrar la votación del álbum de una póstuma', 'Abre la póstuma (en Inicio o en Panel › Votaciones abiertas) › «Cerrar la votación del álbum». Si hay empate, eliges tú.'],
     ['Corregir canciones, banda, álbum, ganadora o votos', 'Abre la propuesta › «Editar o cancelar esta propuesta»; o Acciones › «Corregir una propuesta» con el número.'],
     ['Cancelar una propuesta', 'En ese mismo editor, abajo: «Cancelar esta propuesta».'],
     ['Preparar un recordatorio para el grupo', 'Panel › Votaciones abiertas › «Preparar recordatorio».'],
@@ -1619,6 +1674,11 @@
     });
     if (!S.abiertas.length && !S.desempates.length) h += pc('No hay votaciones abiertas', 'Cuando alguien proponga un álbum, aparecerá aquí con sus botones para cerrarla, recordar o ver los votos.', '');
     S.abiertas.filter(function (r) { return r.estado !== 'desempate'; }).forEach(function (r) {
+      if (r.estado === 'eligiendo_disco') {   // 13-dic (backlog 84)
+        h += pc('<span class="num">#' + esc(r.numero || '') + '</span> Póstuma · Homenaje a ' + esc(r.homenaje), r.votaron + ' ya eligieron álbum · Se está eligiendo el álbum',
+          '<div class="acts"><button class="btn" data-r="' + esc(r.id) + '">Ver los álbumes y cerrar esta votación</button></div>');
+        return;
+      }
       var lista = r.todosVotaron ? '<span class="chip done">Todos votaron</span>' : (r.listaParaCerrar ? '<span class="chip gold">Lista para cerrar</span>' : '');
       var lim = (r.estado === 'whatsapp' ? (r.canciones >= 2 ? 'Se vota en el chat y en la app · ' : 'Se vota en WhatsApp · ') + r.diasAbierta + ' días abierta' : (r.diasAbierta ? r.diasAbierta + (r.diasAbierta === 1 ? ' día abierta' : ' días abierta') : ''));
       var cerrar = '<button class="btn" data-cerrar="' + esc(r.id) + '">Cerrar la votación</button>';

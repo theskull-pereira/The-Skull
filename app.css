@@ -600,3 +600,12 @@ nav.tabs{-webkit-transform:translateZ(0);transform:translateZ(0);-webkit-backfac
 .acc3 .accb{align-items:center;text-align:center;padding:10px 6px;font-size:13.5px;line-height:1.15}
 .acc3 .accb .i{font-size:22px;margin-bottom:5px}
 .oprs .opr .a span b{font-family:inherit;font-size:inherit;text-transform:none;letter-spacing:0;font-weight:600}
+
+/* 13-dic-2026 (backlog 84): votación del álbum de una póstuma */
+.pd-list .pd{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.pd .pd-a{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.pd .pd-a b{font-weight:600;font-size:16px}
+.pd .pd-a span{font-size:13px;color:var(--dust)}
+.pd .pd-a .pd-v{color:var(--gold)}
+.pd.on .pd-a b{color:var(--gold)}
+.pd .btn.small{flex:0 0 auto}
